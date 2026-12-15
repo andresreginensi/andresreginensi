@@ -11,6 +11,9 @@
   let followersChart = null;
   let foldersChart = null;
   let cachedPayload = null;
+  let allRatedPhotos = [];
+  let ratingsFilter = { star: 'all', folder: 'all', status: 'all', sort: 'stars_desc', search: '', page: 1 };
+  const RATINGS_PAGE_SIZE = 50;
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -243,6 +246,161 @@
     }
 
     renderCharts(dailyHistory, folderStats);
+    renderRatingsSection(data.ratingsSummary || null, Array.isArray(data.ratedPhotos) ? data.ratedPhotos : []);
+  }
+
+  function renderRatingsSection(summary, photos) {
+    allRatedPhotos = Array.isArray(photos) ? photos : [];
+
+    const avgBadge = document.getElementById('ig-ratings-avg-badge');
+    const subEl = document.getElementById('ig-ratings-subtitle');
+    const dist = { '5': 0, '4': 0, '3': 0, '2': 0, '1': 0 };
+    if (summary && summary.distribution) {
+      ['5', '4', '3', '2', '1'].forEach((k) => {
+        dist[k] = Number(summary.distribution[k] || 0);
+      });
+    } else {
+      allRatedPhotos.forEach((p) => {
+        const k = String(p.s || 3);
+        if (dist[k] !== undefined) dist[k] += 1;
+      });
+    }
+
+    const totalRated = summary && summary.totalRated ? summary.totalRated : allRatedPhotos.length;
+    const avgStars =
+      summary && summary.avgStars
+        ? Number(summary.avgStars)
+        : totalRated
+          ? allRatedPhotos.reduce((acc, p) => acc + (p.s || 0), 0) / totalRated
+          : 0;
+
+    if (avgBadge) {
+      avgBadge.textContent = totalRated ? `${totalRated.toLocaleString('es-ES')} evaluadas · Media ${avgStars.toFixed(2)}★` : 'Sin evaluar';
+    }
+    if (subEl && summary && summary.updatedAt) {
+      subEl.textContent = `Evaluación fotográfica 1★–5★ (5★ Verde · 4★ Azul · 3★ Amarillo · 2★ Naranja · 1★ Rojo en Finder) · Actualizado ${formatDateEs(summary.updatedAt)}`;
+    }
+
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = Number(val || 0).toLocaleString('es-ES');
+    };
+    setTxt('ig-star-count-all', totalRated);
+    setTxt('ig-star-count-5', dist['5']);
+    setTxt('ig-star-count-4', dist['4']);
+    setTxt('ig-star-count-3', dist['3']);
+    setTxt('ig-star-count-2', dist['2']);
+    setTxt('ig-star-count-1', dist['1']);
+
+    // Populate folder dropdown
+    const folderSel = document.getElementById('ig-ratings-folder-filter');
+    if (folderSel) {
+      const currentVal = folderSel.value || 'all';
+      const folders = Array.from(new Set(allRatedPhotos.map((p) => p.f).filter(Boolean))).sort();
+      folderSel.innerHTML =
+        '<option value="all">Todas las carpetas (' + folders.length + ')</option>' +
+        folders.map((f) => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
+      if (folders.includes(currentVal)) folderSel.value = currentVal;
+    }
+
+    ratingsFilter.page = 1;
+    renderRatingsTable();
+  }
+
+  function getFilteredRatings() {
+    const q = (ratingsFilter.search || '').trim().toLowerCase();
+    let list = allRatedPhotos.filter((p) => {
+      if (ratingsFilter.star !== 'all' && String(p.s) !== String(ratingsFilter.star)) return false;
+      if (ratingsFilter.folder !== 'all' && p.f !== ratingsFilter.folder) return false;
+      if (ratingsFilter.status !== 'all' && p.st !== ratingsFilter.status) return false;
+      if (q) {
+        const hay = `${p.f || ''} ${p.p || ''} ${p.n || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (ratingsFilter.sort === 'stars_desc') {
+      list.sort((a, b) => (b.s - a.s) || (a.p || '').localeCompare(b.p || ''));
+    } else if (ratingsFilter.sort === 'stars_asc') {
+      list.sort((a, b) => (a.s - b.s) || (a.p || '').localeCompare(b.p || ''));
+    } else {
+      list.sort((a, b) => (a.p || '').localeCompare(b.p || ''));
+    }
+    return list;
+  }
+
+  function renderRatingsTable() {
+    const tbody = document.getElementById('ig-ratings-tbody');
+    const pagEl = document.getElementById('ig-ratings-pagination');
+    const infoEl = document.getElementById('ig-ratings-page-info');
+    const btnPrev = document.getElementById('btn-ig-ratings-prev');
+    const btnNext = document.getElementById('btn-ig-ratings-next');
+    if (!tbody) return;
+
+    const filtered = getFilteredRatings();
+    if (!filtered.length) {
+      tbody.innerHTML =
+        '<tr><td colspan="5" class="ig-empty-cell">No hay fotos que coincidan con los filtros seleccionados.</td></tr>';
+      if (pagEl) pagEl.style.display = 'none';
+      return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / RATINGS_PAGE_SIZE));
+    if (ratingsFilter.page > totalPages) ratingsFilter.page = totalPages;
+    if (ratingsFilter.page < 1) ratingsFilter.page = 1;
+
+    const start = (ratingsFilter.page - 1) * RATINGS_PAGE_SIZE;
+    const slice = filtered.slice(start, start + RATINGS_PAGE_SIZE);
+
+    tbody.innerHTML = slice
+      .map((item) => {
+        const s = Math.min(5, Math.max(1, Number(item.s || 3)));
+        const starsStr = '★'.repeat(s) + '☆'.repeat(5 - s);
+        const fileName = (item.p || '').split('/').pop() || item.p || '';
+        const statusHtml =
+          item.st === 'published'
+            ? '<span class="ig-pill story">Publicada ✓</span>'
+            : item.st === 'rejected'
+              ? '<span class="ig-pill rejected">Descartada</span>'
+              : '<span class="ig-pill auto">Disponible</span>';
+        return `
+          <tr>
+            <td><span class="ig-stars-badge s${s}">${starsStr} ${s}★</span></td>
+            <td style="white-space: nowrap; color: var(--text-muted);">${escapeHtml(item.f || '')}</td>
+            <td style="font-family: var(--font-mono, monospace); font-size: 0.78rem; color: var(--text-pure);">${escapeHtml(fileName)}</td>
+            <td style="max-width: 420px; color: var(--text-primary);">${escapeHtml(item.n || '—')}</td>
+            <td>${statusHtml}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    if (pagEl) pagEl.style.display = 'flex';
+    if (infoEl) {
+      infoEl.textContent = `Mostrando ${start + 1}–${start + slice.length} de ${filtered.length.toLocaleString('es-ES')} fotos (Página ${ratingsFilter.page}/${totalPages})`;
+    }
+    if (btnPrev) btnPrev.disabled = ratingsFilter.page <= 1;
+    if (btnNext) btnNext.disabled = ratingsFilter.page >= totalPages;
+  }
+
+  function exportRatingsCsv() {
+    const rows = getFilteredRatings();
+    if (!rows.length) {
+      showAdminToast('No hay evaluaciones para exportar.');
+      return;
+    }
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = ['estrellas', 'carpeta', 'archivo', 'estado', 'nota'].join(',');
+    const body = rows.map((r) => [r.s, esc(r.f), esc(r.p), esc(r.st), esc(r.n)].join(',')).join('\n');
+    const blob = new Blob([header + '\n' + body], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `clasificacion-fotos-gagr80-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showAdminToast(`Exportadas ${rows.length} fotos en CSV.`);
   }
 
   function renderCharts(dailyHistory, folderStats) {
@@ -458,6 +616,76 @@
           showAdminToast('Selecciona y copia el comando manualmente.');
         }
       });
+    }
+
+    // Ratings filter bindings
+    document.querySelectorAll('#ig-star-filter-bar .ig-star-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        document.querySelectorAll('#ig-star-filter-bar .ig-star-pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        ratingsFilter.star = pill.dataset.star || 'all';
+        ratingsFilter.page = 1;
+        renderRatingsTable();
+      });
+    });
+
+    const folderSel = document.getElementById('ig-ratings-folder-filter');
+    if (folderSel) {
+      folderSel.addEventListener('change', () => {
+        ratingsFilter.folder = folderSel.value;
+        ratingsFilter.page = 1;
+        renderRatingsTable();
+      });
+    }
+
+    const statusSel = document.getElementById('ig-ratings-status-filter');
+    if (statusSel) {
+      statusSel.addEventListener('change', () => {
+        ratingsFilter.status = statusSel.value;
+        ratingsFilter.page = 1;
+        renderRatingsTable();
+      });
+    }
+
+    const sortSel = document.getElementById('ig-ratings-sort');
+    if (sortSel) {
+      sortSel.addEventListener('change', () => {
+        ratingsFilter.sort = sortSel.value;
+        ratingsFilter.page = 1;
+        renderRatingsTable();
+      });
+    }
+
+    const searchInput = document.getElementById('ig-ratings-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        ratingsFilter.search = searchInput.value;
+        ratingsFilter.page = 1;
+        renderRatingsTable();
+      });
+    }
+
+    const btnPrev = document.getElementById('btn-ig-ratings-prev');
+    if (btnPrev) {
+      btnPrev.addEventListener('click', () => {
+        if (ratingsFilter.page > 1) {
+          ratingsFilter.page -= 1;
+          renderRatingsTable();
+        }
+      });
+    }
+
+    const btnNext = document.getElementById('btn-ig-ratings-next');
+    if (btnNext) {
+      btnNext.addEventListener('click', () => {
+        ratingsFilter.page += 1;
+        renderRatingsTable();
+      });
+    }
+
+    const btnExport = document.getElementById('btn-ig-export-ratings');
+    if (btnExport) {
+      btnExport.addEventListener('click', exportRatingsCsv);
     }
   }
 

@@ -18,8 +18,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="assets/css/variables.css?v=31">
-  <link rel="stylesheet" href="assets/css/admin.css?v=31">
+  <link rel="stylesheet" href="assets/css/variables.css?v=33">
+  <link rel="stylesheet" href="assets/css/admin.css?v=33">
 </head>
 <body>
 
@@ -974,7 +974,81 @@
           </div>
         </div>
 
-        <!-- 4. FILA 3: ÚLTIMAS PUBLICACIONES DE @gagr80 -->
+        <!-- 4. FILA 3: REGISTRO DE CLASIFICACIÓN DE FOTOS (1★ a 5★) -->
+        <div class="analytics-card" style="margin-top: 1.5rem;">
+          <div class="card-inner-header">
+            <div>
+              <h3 class="analytics-card-title">Clasificación de Fotos del SSD (1★ a 5★)</h3>
+              <p class="analytics-card-desc" id="ig-ratings-subtitle">Evaluación fotográfica automática (1 = descartar · 5 = top portfolio). La automatización prioriza 5★ y 4★.</p>
+            </div>
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+              <span class="badge-tag" id="ig-ratings-avg-badge">Sin evaluar</span>
+              <button type="button" id="btn-ig-export-ratings" class="btn-secondary" style="font-size: 0.78rem; padding: 0.42rem 0.75rem;">
+                Exportar CSV
+              </button>
+            </div>
+          </div>
+
+          <!-- Píldoras de distribución por estrellas (clicables como filtro) -->
+          <div class="ig-star-filter-bar" id="ig-star-filter-bar">
+            <button type="button" class="ig-star-pill active" data-star="all">Todas (<span id="ig-star-count-all">0</span>)</button>
+            <button type="button" class="ig-star-pill s5" data-star="5">★★★★★ 5★ (<span id="ig-star-count-5">0</span>)</button>
+            <button type="button" class="ig-star-pill s4" data-star="4">★★★★ 4★ (<span id="ig-star-count-4">0</span>)</button>
+            <button type="button" class="ig-star-pill s3" data-star="3">★★★ 3★ (<span id="ig-star-count-3">0</span>)</button>
+            <button type="button" class="ig-star-pill s2" data-star="2">★★ 2★ (<span id="ig-star-count-2">0</span>)</button>
+            <button type="button" class="ig-star-pill s1" data-star="1">★ 1★ (<span id="ig-star-count-1">0</span>)</button>
+          </div>
+
+          <!-- Controles de filtro: Carpeta, Estado, Orden y Buscador -->
+          <div class="ig-ratings-controls">
+            <select id="ig-ratings-folder-filter" class="form-input ig-filter-select">
+              <option value="all">Todas las carpetas</option>
+            </select>
+            <select id="ig-ratings-status-filter" class="form-input ig-filter-select">
+              <option value="all">Todos los estados</option>
+              <option value="available">Disponibles</option>
+              <option value="published">Publicadas</option>
+              <option value="rejected">Descartadas</option>
+            </select>
+            <select id="ig-ratings-sort" class="form-input ig-filter-select">
+              <option value="stars_desc">Mejores primero (5★ → 1★)</option>
+              <option value="stars_asc">Peores primero (1★ → 5★)</option>
+              <option value="folder_asc">Por carpeta y archivo</option>
+            </select>
+            <input type="search" id="ig-ratings-search" class="form-input ig-filter-search" placeholder="Buscar por archivo, carpeta o nota...">
+          </div>
+
+          <!-- Tabla paginada del registro -->
+          <div class="ig-posts-table-wrap">
+            <table class="ig-posts-table">
+              <thead>
+                <tr>
+                  <th>Estrellas</th>
+                  <th>Carpeta</th>
+                  <th>Archivo</th>
+                  <th>Evaluación Fotográfica</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody id="ig-ratings-tbody">
+                <tr>
+                  <td colspan="5" class="ig-empty-cell">Aún no hay evaluaciones sincronizadas.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Paginación -->
+          <div class="ig-pagination" id="ig-ratings-pagination" style="display: none;">
+            <span class="ig-page-info" id="ig-ratings-page-info">Mostrando 0–0 de 0</span>
+            <div style="display: flex; gap: 0.5rem;">
+              <button type="button" id="btn-ig-ratings-prev" class="btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">← Anterior</button>
+              <button type="button" id="btn-ig-ratings-next" class="btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">Siguiente →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. FILA 4: ÚLTIMAS PUBLICACIONES DE @gagr80 -->
         <div class="analytics-card" style="margin-top: 1.5rem;">
           <div class="card-inner-header">
             <div>
@@ -1304,6 +1378,6 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js" crossorigin="anonymous" defer></script>
   <script src="assets/js/db.js?v=31" defer></script>
   <script src="assets/js/admin.js?v=31" defer></script>
-  <script src="assets/js/admin-instagram.js?v=32" defer></script>
+  <script src="assets/js/admin-instagram.js?v=33" defer></script>
 </body>
 </html>

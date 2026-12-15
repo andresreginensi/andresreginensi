@@ -169,13 +169,65 @@ function sanitizeSnapshot(payload, existingData) {
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-365);
 
+  // Ratings summary & full rated photos registry (preserve previous if omitted)
+  let ratingsSummary =
+    existingData && existingData.ratingsSummary ? existingData.ratingsSummary : null;
+  if (payload.ratingsSummary && typeof payload.ratingsSummary === 'object') {
+    const rs = payload.ratingsSummary;
+    const distIn = rs.distribution && typeof rs.distribution === 'object' ? rs.distribution : {};
+    const byFolderIn = Array.isArray(rs.byFolder) ? rs.byFolder.slice(0, 50) : [];
+    ratingsSummary = {
+      totalRated: Math.max(0, Math.round(toSafeNumber(rs.totalRated, 0))),
+      totalPhotos: Math.max(0, Math.round(toSafeNumber(rs.totalPhotos, 0))),
+      avgStars: Number(toSafeNumber(rs.avgStars, 0).toFixed(2)),
+      updatedAt: toSafeString(rs.updatedAt || nowIso, 64),
+      distribution: {
+        '5': Math.max(0, Math.round(toSafeNumber(distIn['5'] ?? distIn[5], 0))),
+        '4': Math.max(0, Math.round(toSafeNumber(distIn['4'] ?? distIn[4], 0))),
+        '3': Math.max(0, Math.round(toSafeNumber(distIn['3'] ?? distIn[3], 0))),
+        '2': Math.max(0, Math.round(toSafeNumber(distIn['2'] ?? distIn[2], 0))),
+        '1': Math.max(0, Math.round(toSafeNumber(distIn['1'] ?? distIn[1], 0)))
+      },
+      byFolder: byFolderIn.map((f) => ({
+        folder: toSafeString(f.folder, 120),
+        rated: Math.max(0, Math.round(toSafeNumber(f.rated, 0))),
+        avgStars: Number(toSafeNumber(f.avgStars, 0).toFixed(2)),
+        s5: Math.max(0, Math.round(toSafeNumber(f.s5, 0))),
+        s4: Math.max(0, Math.round(toSafeNumber(f.s4, 0))),
+        s3: Math.max(0, Math.round(toSafeNumber(f.s3, 0))),
+        s2: Math.max(0, Math.round(toSafeNumber(f.s2, 0))),
+        s1: Math.max(0, Math.round(toSafeNumber(f.s1, 0)))
+      }))
+    };
+  }
+
+  let ratedPhotos =
+    existingData && Array.isArray(existingData.ratedPhotos) ? existingData.ratedPhotos : [];
+  if (Array.isArray(payload.ratedPhotos)) {
+    ratedPhotos = payload.ratedPhotos.slice(0, 3500).map((r) => {
+      const item = r && typeof r === 'object' ? r : {};
+      const stars = Math.min(5, Math.max(1, Math.round(toSafeNumber(item.s ?? item.stars, 3))));
+      const stRaw = toSafeString(item.st ?? item.status ?? 'available', 24);
+      const st = ['published', 'rejected', 'available'].includes(stRaw) ? stRaw : 'available';
+      return {
+        p: toSafeString(item.p ?? item.relativePath, 260),
+        f: toSafeString(item.f ?? item.folder, 120),
+        s: stars,
+        n: toSafeString(item.n ?? item.note, 160),
+        st
+      };
+    });
+  }
+
   return {
     updatedAt: nowIso,
     profile,
     dailyHistory,
     recentPosts,
     folderStats,
-    automation
+    automation,
+    ratingsSummary,
+    ratedPhotos
   };
 }
 
