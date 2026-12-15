@@ -18,8 +18,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="assets/css/variables.css?v=30">
-  <link rel="stylesheet" href="assets/css/admin.css?v=30">
+  <link rel="stylesheet" href="assets/css/variables.css?v=31">
+  <link rel="stylesheet" href="assets/css/admin.css?v=31">
 </head>
 <body>
 
@@ -149,6 +149,15 @@
             <line x1="6" y1="20" x2="6" y2="14"></line>
           </svg>
           Analíticas & Rendimiento
+        </button>
+
+        <button class="tab-btn" data-tab="tab-instagram">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+          </svg>
+          Instagram (@gagr80)
         </button>
 
         <button class="tab-btn" data-tab="tab-settings">
@@ -775,7 +784,230 @@
       </section>
 
       <!-- ==========================================
-           PESTAÑA 4: AJUSTES Y SEGURIDAD
+           PESTAÑA 4: INSTAGRAM (@gagr80)
+           ========================================== -->
+      <section id="tab-instagram" class="tab-panel">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Progreso de Instagram · <span style="color: var(--accent-gold);">@gagr80</span></h2>
+            <p class="section-desc" id="ig-last-sync-text">Evolución de seguidores, engagement por foto y estado de las publicaciones automáticas diarias.</p>
+          </div>
+          <div style="display: flex; gap: 0.65rem; flex-wrap: wrap; align-items: center;">
+            <button type="button" id="btn-ig-refresh" class="btn-secondary">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+              Actualizar
+            </button>
+            <button type="button" id="btn-ig-toggle-sync" class="btn-secondary">
+              🔑 Conectar Sincronización
+            </button>
+            <a href="https://www.instagram.com/gagr80/" target="_blank" rel="noopener noreferrer" class="btn-gold" style="text-decoration: none;">
+              Ver @gagr80 ↗
+            </a>
+          </div>
+        </div>
+
+        <!-- Banner de estado de sincronización -->
+        <div class="analytics-mode-banner" id="ig-sync-banner" style="margin-bottom: 1.5rem;">
+          <div class="banner-left">
+            <span class="banner-badge" id="ig-sync-badge">Cargando...</span>
+            <span class="banner-text" id="ig-sync-banner-text">
+              Consultando estadísticas de Instagram almacenadas en Cloudflare KV...
+            </span>
+          </div>
+        </div>
+
+        <!-- Panel desplegable para generar Token de Sincronización -->
+        <div class="analytics-card ig-token-panel" id="ig-token-panel" style="display: none; margin-bottom: 1.5rem;">
+          <div class="card-inner-header">
+            <div>
+              <h3 class="analytics-card-title">Sincronización Automática desde tu Mac</h3>
+              <p class="analytics-card-desc">Genera un token seguro para que tu automatización diaria de Instagram envíe las métricas a este panel cada noche automáticamente.</p>
+            </div>
+            <button type="button" id="btn-ig-generate-token" class="btn-gold" style="font-size: 0.84rem;">
+              Generar / Regenerar Token
+            </button>
+          </div>
+          <div id="ig-token-result" style="display: none; margin-top: 1rem;">
+            <p style="font-size: 0.8rem; color: var(--accent-warm); margin-bottom: 0.5rem;">
+              ⚠️ Copia este comando ahora (el token solo se muestra esta vez; en el servidor únicamente se guarda su hash PBKDF2):
+            </p>
+            <div class="ig-code-row">
+              <code id="ig-sync-cmd-preview"></code>
+              <button type="button" id="btn-ig-copy-cmd" class="btn-secondary" style="flex-shrink: 0;">Copiar comando</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1. TARJETAS KPI RESUMEN -->
+        <div class="analytics-kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Seguidores</span>
+              <div class="kpi-icon gold">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="ig-kpi-followers">—</div>
+            <div class="kpi-footer">
+              <span class="kpi-badge" id="ig-kpi-followers-delta">Sin histórico</span>
+              <span class="kpi-sub" id="ig-kpi-follows-sub">0 seguidos</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Publicaciones</span>
+              <div class="kpi-icon blue">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                  <polyline points="21 15 16 10 5 21"></polyline>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="ig-kpi-media">—</div>
+            <div class="kpi-footer">
+              <span class="kpi-badge" id="ig-kpi-auto-badge">0 auto</span>
+              <span class="kpi-sub">posts en @gagr80</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Engagement Medio</span>
+              <div class="kpi-icon purple">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="ig-kpi-engagement">—</div>
+            <div class="kpi-footer">
+              <span class="kpi-badge" id="ig-kpi-avg-likes">0 likes</span>
+              <span class="kpi-sub" id="ig-kpi-avg-comments">0 coment. / foto</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Banco SSD Disponible</span>
+              <div class="kpi-icon green">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                  <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                  <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="ig-kpi-stock">—</div>
+            <div class="kpi-footer">
+              <span class="kpi-badge" id="ig-kpi-autonomy">0 días</span>
+              <span class="kpi-sub" id="ig-kpi-stock-sub">fotos pendientes</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. FILA 1: EVOLUCIÓN DE SEGUIDORES + ESTADO DE AUTOMATIZACIONES -->
+        <div class="analytics-row-traffic">
+          <div class="analytics-card col-span-8">
+            <div class="card-inner-header">
+              <div>
+                <h3 class="analytics-card-title">Evolución de Seguidores</h3>
+                <p class="analytics-card-desc">Registro diario automático del crecimiento de la cuenta @gagr80.</p>
+              </div>
+              <div class="chart-legend-custom">
+                <span class="legend-item"><span class="legend-color gold"></span> Seguidores</span>
+              </div>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="chart-ig-followers" height="260"></canvas>
+            </div>
+          </div>
+
+          <div class="analytics-card col-span-4">
+            <div class="card-inner-header">
+              <div>
+                <h3 class="analytics-card-title">Automatización Diaria</h3>
+                <p class="analytics-card-desc">Feed 20:00 · Historia 11:00</p>
+              </div>
+              <span class="badge-tag status-ok" id="ig-auto-pill">Activa</span>
+            </div>
+            <div class="ig-auto-list" id="ig-auto-status-list">
+              <div class="ig-empty-note">Esperando primera sincronización...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. FILA 2: RENDIMIENTO POR CARPETA + PROGRESO DEL BANCO SSD -->
+        <div class="analytics-row-half">
+          <div class="analytics-card">
+            <div class="card-inner-header">
+              <div>
+                <h3 class="analytics-card-title">Likes Medios por Carpeta / Temática</h3>
+                <p class="analytics-card-desc">Comparativa de interacción según la sesión fotográfica publicada.</p>
+              </div>
+            </div>
+            <div class="chart-wrapper" style="height: 240px;">
+              <canvas id="chart-ig-folders" height="240"></canvas>
+            </div>
+          </div>
+
+          <div class="analytics-card">
+            <div class="card-inner-header">
+              <div>
+                <h3 class="analytics-card-title">Progreso por Carpeta del SSD</h3>
+                <p class="analytics-card-desc">Fotos publicadas vs. disponibles en cada carpeta en rotación.</p>
+              </div>
+            </div>
+            <div class="events-ranking-list" id="ig-folders-progress-list">
+              <div class="ig-empty-note">Sin datos de carpetas todavía.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. FILA 3: ÚLTIMAS PUBLICACIONES DE @gagr80 -->
+        <div class="analytics-card" style="margin-top: 1.5rem;">
+          <div class="card-inner-header">
+            <div>
+              <h3 class="analytics-card-title">Últimas Publicaciones en @gagr80</h3>
+              <p class="analytics-card-desc">Rendimiento individual de tus posts más recientes en Instagram.</p>
+            </div>
+            <span class="badge-tag" id="ig-posts-count-badge">0 posts</span>
+          </div>
+          <div class="ig-posts-table-wrap">
+            <table class="ig-posts-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Publicación</th>
+                  <th>Origen</th>
+                  <th class="num">Likes</th>
+                  <th class="num">Coment.</th>
+                  <th class="num">Eng.</th>
+                  <th>Enlace</th>
+                </tr>
+              </thead>
+              <tbody id="ig-posts-tbody">
+                <tr>
+                  <td colspan="7" class="ig-empty-cell">Aún no se han sincronizado publicaciones. Genera el token arriba y ejecuta la primera sincronización.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           PESTAÑA 5: AJUSTES Y SEGURIDAD
            ========================================== -->
       <section id="tab-settings" class="tab-panel">
         <div class="section-header">
@@ -1070,7 +1302,8 @@
 
   <!-- Lógica JavaScript del Panel & Librería de Gráficos -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js" crossorigin="anonymous" defer></script>
-  <script src="assets/js/db.js?v=30" defer></script>
-  <script src="assets/js/admin.js?v=30" defer></script>
+  <script src="assets/js/db.js?v=31" defer></script>
+  <script src="assets/js/admin.js?v=31" defer></script>
+  <script src="assets/js/admin-instagram.js?v=31" defer></script>
 </body>
 </html>

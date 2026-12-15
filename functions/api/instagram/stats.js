@@ -1,0 +1,261 @@
+import {
+  isSameOriginRequest,
+  jsonResponse,
+  requireAdminSession,
+  sha256Hex,
+  timingSafeEqualBytes,
+  hexToBytes,
+  verifySecretHash
+} from '../../_lib/security.js';
+
+export const IG_DASHBOARD_KV_KEY = 'instagram:dashboard:v1';
+export const IG_SYNC_TOKEN_KV_KEY = 'instagram:sync_token_hash';
+
+function toSafeNumber(val, fallback = 0) {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function toSafeString(val, maxLen = 500) {
+  return String(val ?? '').trim().slice(0, maxLen);
+}
+
+function extractBearerToken(request) {
+  const auth = request.headers.get('Authorization') || '';
+  const match = /^Bearer\s+(.+)$/i.exec(auth.trim());
+  return match ? match[1].trim() : '';
+}
+
+async function verifySyncToken(token, env) {
+  if (!token || token.length < 16) return false;
+
+  if (env.PRIVATE_GALLERIES_KV) {
+    try {
+      const raw = await env.PRIVATE_GALLERIES_KV.get(IG_SYNC_TOKEN_KV_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.hash && (await verifySecretHash(token, parsed.hash))) {
+          return true;
+        }
+      }
+    } catch (e) {}
+  }
+
+  if (env.IG_SYNC_TOKEN && String(env.IG_SYNC_TOKEN).length >= 16) {
+    const a = hexToBytes(await sha256Hex(token));
+    const b = hexToBytes(await sha256Hex(String(env.IG_SYNC_TOKEN).trim()));
+    if (timingSafeEqualBytes(a, b)) return true;
+  }
+
+  return false;
+}
+
+function sanitizeSnapshot(payload, existingData) {
+  const nowIso = new Date().toISOString();
+  const profileIn = payload.profile && typeof payload.profile === 'object' ? payload.profile : {};
+  const profile = {
+    username: toSafeString(profileIn.username || 'gagr80', 80),
+    name: toSafeString(profileIn.name || 'Fotógrafo | Andres Reginensi', 140),
+    followersCount: Math.max(0, Math.round(toSafeNumber(profileIn.followersCount, 0))),
+    followsCount: Math.max(0, Math.round(toSafeNumber(profileIn.followsCount, 0))),
+    mediaCount: Math.max(0, Math.round(toSafeNumber(profileIn.mediaCount, 0))),
+    profilePictureUrl: toSafeString(profileIn.profilePictureUrl || '', 1200)
+  };
+
+  const recentIn = Array.isArray(payload.recentPosts) ? payload.recentPosts.slice(0, 30) : [];
+  const recentPosts = recentIn.map((p) => {
+    const item = p && typeof p === 'object' ? p : {};
+    return {
+      id: toSafeString(item.id, 80),
+      permalink: toSafeString(item.permalink, 500),
+      timestamp: toSafeString(item.timestamp, 64),
+      likes: Math.max(0, Math.round(toSafeNumber(item.likes, 0))),
+      comments: Math.max(0, Math.round(toSafeNumber(item.comments, 0))),
+      mediaType: toSafeString(item.mediaType || 'IMAGE', 32),
+      caption: toSafeString(item.caption, 400),
+      folder: toSafeString(item.folder || '', 100),
+      relativePath: toSafeString(item.relativePath || '', 260),
+      publicUrl: toSafeString(item.publicUrl || '', 600),
+      storyPublished: Boolean(item.storyPublished),
+      isAutomated: Boolean(item.isAutomated)
+    };
+  });
+
+  const foldersIn = Array.isArray(payload.folderStats) ? payload.folderStats.slice(0, 40) : [];
+  const folderStats = foldersIn.map((f) => {
+    const item = f && typeof f === 'object' ? f : {};
+    return {
+      folder: toSafeString(item.folder, 120),
+      total: Math.max(0, Math.round(toSafeNumber(item.total, 0))),
+      published: Math.max(0, Math.round(toSafeNumber(item.published, 0))),
+      rejected: Math.max(0, Math.round(toSafeNumber(item.rejected, 0))),
+      remaining: Math.max(0, Math.round(toSafeNumber(item.remaining, 0))),
+      avgLikes: Number(toSafeNumber(item.avgLikes, 0).toFixed(1)),
+      avgComments: Number(toSafeNumber(item.avgComments, 0).toFixed(1)),
+      postsMeasured: Math.max(0, Math.round(toSafeNumber(item.postsMeasured, 0)))
+    };
+  });
+
+  const autoIn = payload.automation && typeof payload.automation === 'object' ? payload.automation : {};
+  const automation = {
+    feedSchedule: toSafeString(autoIn.feedSchedule || '20:00 (Europe/Madrid)', 60),
+    storySchedule: toSafeString(autoIn.storySchedule || '11:00 (Europe/Madrid)', 60),
+    lastFeedAt: toSafeString(autoIn.lastFeedAt || '', 64),
+    lastFeedPath: toSafeString(autoIn.lastFeedPath || '', 260),
+    lastFeedPostId: toSafeString(autoIn.lastFeedPostId || '', 80),
+    lastFeedPermalink: toSafeString(autoIn.lastFeedPermalink || '', 500),
+    lastStoryAt: toSafeString(autoIn.lastStoryAt || '', 64),
+    lastStoryPath: toSafeString(autoIn.lastStoryPath || '', 260),
+    pendingStoryPath: toSafeString(autoIn.pendingStoryPath || '', 260),
+    nextFolder: toSafeString(autoIn.nextFolder || '', 120),
+    totalPhotos: Math.max(0, Math.round(toSafeNumber(autoIn.totalPhotos, 0))),
+    totalPublished: Math.max(0, Math.round(toSafeNumber(autoIn.totalPublished, 0))),
+    totalRejected: Math.max(0, Math.round(toSafeNumber(autoIn.totalRejected, 0))),
+    totalRemaining: Math.max(0, Math.round(toSafeNumber(autoIn.totalRemaining, 0)))
+  };
+
+  // Merge daily history preserving past snapshots
+  const prevHistory =
+    existingData && Array.isArray(existingData.dailyHistory) ? existingData.dailyHistory : [];
+  const byDate = new Map();
+  prevHistory.forEach((entry) => {
+    if (entry && typeof entry.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
+      byDate.set(entry.date, entry);
+    }
+  });
+
+  if (Array.isArray(payload.dailyHistory)) {
+    payload.dailyHistory.forEach((entry) => {
+      if (entry && typeof entry.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
+        byDate.set(entry.date, {
+          date: entry.date,
+          followers: Math.max(0, Math.round(toSafeNumber(entry.followers, 0))),
+          follows: Math.max(0, Math.round(toSafeNumber(entry.follows, 0))),
+          mediaCount: Math.max(0, Math.round(toSafeNumber(entry.mediaCount, 0))),
+          avgLikes: Number(toSafeNumber(entry.avgLikes, 0).toFixed(1)),
+          avgComments: Number(toSafeNumber(entry.avgComments, 0).toFixed(1)),
+          engagementRate: Number(toSafeNumber(entry.engagementRate, 0).toFixed(2))
+        });
+      }
+    });
+  }
+
+  const snapshotDate = toSafeString(payload.snapshotDate || nowIso.slice(0, 10), 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(snapshotDate) && profile.followersCount > 0) {
+    const sampleSize = recentPosts.length;
+    const avgLikes = sampleSize
+      ? recentPosts.reduce((sum, p) => sum + p.likes, 0) / sampleSize
+      : 0;
+    const avgComments = sampleSize
+      ? recentPosts.reduce((sum, p) => sum + p.comments, 0) / sampleSize
+      : 0;
+    const engagementRate =
+      profile.followersCount > 0
+        ? ((avgLikes + avgComments) / profile.followersCount) * 100
+        : 0;
+
+    byDate.set(snapshotDate, {
+      date: snapshotDate,
+      followers: profile.followersCount,
+      follows: profile.followsCount,
+      mediaCount: profile.mediaCount,
+      avgLikes: Number(avgLikes.toFixed(1)),
+      avgComments: Number(avgComments.toFixed(1)),
+      engagementRate: Number(engagementRate.toFixed(2))
+    });
+  }
+
+  const dailyHistory = Array.from(byDate.values())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-365);
+
+  return {
+    updatedAt: nowIso,
+    profile,
+    dailyHistory,
+    recentPosts,
+    folderStats,
+    automation
+  };
+}
+
+export async function onRequestGet(context) {
+  const { request, env } = context;
+  const admin = await requireAdminSession(request, env);
+  if (!admin) return jsonResponse({ error: 'No autorizado.' }, 401);
+
+  if (!env.PRIVATE_GALLERIES_KV) {
+    return jsonResponse({
+      ok: true,
+      kvConfigured: false,
+      syncTokenConfigured: Boolean(env.IG_SYNC_TOKEN),
+      data: null
+    });
+  }
+
+  let data = null;
+  let hasKvToken = false;
+  try {
+    const [rawData, rawToken] = await Promise.all([
+      env.PRIVATE_GALLERIES_KV.get(IG_DASHBOARD_KV_KEY),
+      env.PRIVATE_GALLERIES_KV.get(IG_SYNC_TOKEN_KV_KEY)
+    ]);
+    if (rawData) data = JSON.parse(rawData);
+    hasKvToken = Boolean(rawToken);
+  } catch (e) {}
+
+  return jsonResponse({
+    ok: true,
+    kvConfigured: true,
+    syncTokenConfigured: hasKvToken || Boolean(env.IG_SYNC_TOKEN),
+    data
+  });
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  if (!env.PRIVATE_GALLERIES_KV) {
+    return jsonResponse({ error: 'PRIVATE_GALLERIES_KV no está vinculado en el Worker.' }, 503);
+  }
+
+  const bearer = extractBearerToken(request);
+  let authorized = false;
+
+  if (bearer) {
+    authorized = await verifySyncToken(bearer, env);
+  } else {
+    if (!isSameOriginRequest(request)) {
+      return jsonResponse({ error: 'Origen no permitido.' }, 403);
+    }
+    const admin = await requireAdminSession(request, env);
+    authorized = Boolean(admin);
+  }
+
+  if (!authorized) {
+    return jsonResponse({ error: 'No autorizado.' }, 401);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: 'Cuerpo JSON inválido.' }, 400);
+  }
+
+  let existing = null;
+  try {
+    const raw = await env.PRIVATE_GALLERIES_KV.get(IG_DASHBOARD_KV_KEY);
+    if (raw) existing = JSON.parse(raw);
+  } catch (e) {}
+
+  const merged = sanitizeSnapshot(body || {}, existing);
+  await env.PRIVATE_GALLERIES_KV.put(IG_DASHBOARD_KV_KEY, JSON.stringify(merged));
+
+  return jsonResponse({
+    ok: true,
+    updatedAt: merged.updatedAt,
+    historyDays: merged.dailyHistory.length,
+    followersCount: merged.profile.followersCount,
+    recentPostsCount: merged.recentPosts.length
+  });
+}

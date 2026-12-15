@@ -1770,3 +1770,165 @@ body {
 }
 
 
+
+
+/* ----------------------------------------------------
+   PESTAÑA INSTAGRAM (@gagr80)
+   ---------------------------------------------------- */
+.ig-token-panel {
+  border-color: rgba(197, 160, 89, 0.32);
+}
+
+.ig-code-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+  padding: 0.7rem 0.9rem;
+}
+
+.ig-code-row code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.78rem;
+  color: var(--text-pure);
+  word-break: break-all;
+  flex: 1;
+}
+
+.ig-auto-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 0.5rem;
+}
+
+.ig-auto-item {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+}
+
+.ig-auto-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.3rem;
+}
+
+.ig-auto-val {
+  font-size: 0.9rem;
+  color: var(--text-pure);
+  font-weight: 500;
+  word-break: break-word;
+}
+
+.ig-auto-sub {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 0.2rem;
+}
+
+.ig-posts-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 0.5rem;
+}
+
+.ig-posts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.ig-posts-table th {
+  text-align: left;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid var(--border-hairline);
+  white-space: nowrap;
+}
+
+.ig-posts-table td {
+  padding: 0.8rem 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.ig-posts-table tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.ig-posts-table th.num,
+.ig-posts-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ig-caption-cell {
+  max-width: 380px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-pure);
+}
+
+.ig-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ig-pill.auto {
+  background: rgba(197, 160, 89, 0.14);
+  color: var(--accent-gold);
+  border: 1px solid rgba(197, 160, 89, 0.35);
+}
+
+.ig-pill.manual {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  border: 1px solid var(--border-hairline);
+}
+
+.ig-pill.story {
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  margin-left: 0.35rem;
+}
+
+.ig-link {
+  color: var(--accent-gold);
+  text-decoration: none;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.ig-link:hover {
+  text-decoration: underline;
+}
+
+.ig-empty-note,
+.ig-empty-cell {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 1.5rem 0.75rem;
+  font-size: 0.85rem;
+}

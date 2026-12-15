@@ -19,6 +19,8 @@ import * as galleriesLogout from '../functions/api/galleries/logout.js';
 import * as galleriesAdmin from '../functions/api/galleries/admin.js';
 import * as galleriesMedia from '../functions/api/galleries/media.js';
 import * as contactApi from '../functions/api/contact.js';
+import * as instagramStats from '../functions/api/instagram/stats.js';
+import * as instagramSyncToken from '../functions/api/instagram/sync-token.js';
 
 import { jsonResponse } from '../functions/_lib/security.js';
 
@@ -35,7 +37,9 @@ const API_ROUTES = {
   '/api/galleries/logout': galleriesLogout,
   '/api/galleries/admin': galleriesAdmin,
   '/api/galleries/media': galleriesMedia,
-  '/api/contact': contactApi
+  '/api/contact': contactApi,
+  '/api/instagram/stats': instagramStats,
+  '/api/instagram/sync-token': instagramSyncToken
 };
 
 const METHOD_MAP = {
