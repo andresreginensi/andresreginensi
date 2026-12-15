@@ -132,17 +132,18 @@
     if (elAvgLikes) elAvgLikes.textContent = `${avgLikes.toFixed(1)} likes`;
     if (elAvgComments) elAvgComments.textContent = `${avgComments.toFixed(1)} coment. / post`;
 
-    // KPI 4: SSD Stock
+    // KPI 4: SSD Stock (2 fotos/día)
     const remaining = automation.totalRemaining || 0;
+    const autonomyDays = Math.floor(remaining / 2);
     const elStock = document.getElementById('ig-kpi-stock');
     const elAutonomy = document.getElementById('ig-kpi-autonomy');
     const elStockSub = document.getElementById('ig-kpi-stock-sub');
     if (elStock) elStock.textContent = remaining.toLocaleString('es-ES');
     if (elAutonomy) {
       elAutonomy.textContent =
-        remaining >= 365
-          ? `~${(remaining / 365).toFixed(1)} años`
-          : `${remaining} días`;
+        autonomyDays >= 365
+          ? `~${(autonomyDays / 365).toFixed(1)} años (2/día)`
+          : `${autonomyDays} días (2/día)`;
     }
     if (elStockSub) {
       elStockSub.textContent = `de ${(automation.totalPhotos || remaining).toLocaleString('es-ES')} en SSD`;
@@ -155,19 +156,19 @@
         ? `<a href="${escapeHtml(automation.lastFeedPermalink)}" target="_blank" rel="noopener noreferrer" class="ig-link">Ver post ↗</a>`
         : '';
       const storyStateHtml = automation.pendingStoryPath
-        ? `<div class="ig-auto-val" style="color: var(--accent-gold);">Pendiente 11:00: ${escapeHtml(automation.pendingStoryPath)}</div>
+        ? `<div class="ig-auto-val" style="color: var(--accent-gold);">Siguiente Historia: ${escapeHtml(automation.pendingStoryPath)}</div>
            <div class="ig-auto-sub">Última publicada: ${escapeHtml(automation.lastStoryPath || '—')} (${formatDateEs(automation.lastStoryAt)})</div>`
         : `<div class="ig-auto-val">${escapeHtml(automation.lastStoryPath || 'Sin historias aún')}</div>
            <div class="ig-auto-sub">${automation.lastStoryAt ? 'Publicada: ' + formatDateEs(automation.lastStoryAt) : 'Al día'}</div>`;
 
       autoList.innerHTML = `
         <div class="ig-auto-item">
-          <div class="ig-auto-label"><span>Feed Diario (${escapeHtml(automation.feedSchedule || '20:00')})</span>${feedLink}</div>
+          <div class="ig-auto-label"><span>Feed Diario (${escapeHtml(automation.feedSchedule || '13:30 y 20:00')})</span>${feedLink}</div>
           <div class="ig-auto-val">${escapeHtml(automation.lastFeedPath || 'Sin registro')}</div>
           <div class="ig-auto-sub">${automation.lastFeedAt ? 'Última subida: ' + formatDateEs(automation.lastFeedAt) : ''}</div>
         </div>
         <div class="ig-auto-item">
-          <div class="ig-auto-label"><span>Historia Diaria (${escapeHtml(automation.storySchedule || '11:00')})</span></div>
+          <div class="ig-auto-label"><span>Historias Diarias (${escapeHtml(automation.storySchedule || '11:00 y 18:00')})</span></div>
           ${storyStateHtml}
         </div>
         <div class="ig-auto-item">
