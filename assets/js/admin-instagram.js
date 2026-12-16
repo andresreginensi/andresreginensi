@@ -473,8 +473,15 @@
         foldersChart.destroy();
         foldersChart = null;
       }
-      const labels = folderStats.map((f) => f.folder);
-      const values = folderStats.map((f) => f.avgLikes || 0);
+      const sortedFolders = [...folderStats].sort((a, b) => {
+        const diffLikes = (b.avgLikes || 0) - (a.avgLikes || 0);
+        if (diffLikes !== 0) return diffLikes;
+        const diffPosts = (b.postsMeasured || 0) - (a.postsMeasured || 0);
+        if (diffPosts !== 0) return diffPosts;
+        return String(a.folder || '').localeCompare(String(b.folder || ''), 'es');
+      });
+      const labels = sortedFolders.map((f) => f.folder);
+      const values = sortedFolders.map((f) => f.avgLikes || 0);
 
       foldersChart = new window.Chart(fldCanvas.getContext('2d'), {
         type: 'bar',
