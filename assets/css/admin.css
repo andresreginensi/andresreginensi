@@ -2018,3 +2018,59 @@ body {
   color: #f87171;
   border: 1px solid rgba(239, 68, 68, 0.35);
 }
+
+.ig-pill.reel {
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  margin-left: 0.35rem;
+}
+
+.ig-folders-progress-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 1.75rem;
+}
+
+@media (max-width: 900px) {
+  .ig-folders-progress-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ig-views-input {
+  width: 76px;
+  padding: 0.28rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-pure);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.ig-views-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+.ig-views-input:hover {
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+.ig-views-input:focus {
+  outline: none;
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.ig-views-input.is-saving {
+  opacity: 0.6;
+}
+
+.ig-views-input.is-saved {
+  border-color: #34d399;
+}

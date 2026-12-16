@@ -16,6 +16,38 @@ function toSafeNumber(val, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function toNullableNonNegInt(val) {
+  if (val === null || val === undefined || val === '' || typeof val === 'boolean') return null;
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.round(n);
+}
+
+function recomputeFolderViews(folderStats, recentPosts) {
+  const acc = new Map();
+  for (const p of recentPosts) {
+    if (!p || !p.folder || typeof p.views !== 'number' || !Number.isFinite(p.views)) continue;
+    if (!acc.has(p.folder)) acc.set(p.folder, []);
+    acc.get(p.folder).push(p.views);
+  }
+  return folderStats.map((f) => {
+    const list = acc.get(f.folder) || [];
+    if (list.length > 0) {
+      const avg = list.reduce((s, v) => s + v, 0) / list.length;
+      return {
+        ...f,
+        avgViews: Number(avg.toFixed(1)),
+        viewsMeasured: list.length
+      };
+    }
+    return {
+      ...f,
+      avgViews: 0,
+      viewsMeasured: 0
+    };
+  });
+}
+
 function toSafeString(val, maxLen = 500) {
   return String(val ?? '').trim().slice(0, maxLen);
 }
@@ -62,15 +94,39 @@ function sanitizeSnapshot(payload, existingData) {
     profilePictureUrl: toSafeString(profileIn.profilePictureUrl || '', 1200)
   };
 
+  const existingViewsById = new Map();
+  if (existingData && Array.isArray(existingData.recentPosts)) {
+    existingData.recentPosts.forEach((ep) => {
+      if (ep && ep.id && typeof ep.views === 'number' && Number.isFinite(ep.views)) {
+        existingViewsById.set(String(ep.id), {
+          views: Math.max(0, Math.round(ep.views)),
+          viewsSource: toSafeString(ep.viewsSource || 'manual', 24)
+        });
+      }
+    });
+  }
+
   const recentIn = Array.isArray(payload.recentPosts) ? payload.recentPosts.slice(0, 30) : [];
   const recentPosts = recentIn.map((p) => {
     const item = p && typeof p === 'object' ? p : {};
+    const id = toSafeString(item.id, 80);
+    const incomingViews = toNullableNonNegInt(item.views);
+    const prev = id ? existingViewsById.get(id) : null;
+    const views = incomingViews !== null ? incomingViews : prev ? prev.views : null;
+    const viewsSource =
+      incomingViews !== null
+        ? toSafeString(item.viewsSource || 'api', 24)
+        : prev
+          ? prev.viewsSource
+          : '';
     return {
-      id: toSafeString(item.id, 80),
+      id,
       permalink: toSafeString(item.permalink, 500),
       timestamp: toSafeString(item.timestamp, 64),
       likes: Math.max(0, Math.round(toSafeNumber(item.likes, 0))),
       comments: Math.max(0, Math.round(toSafeNumber(item.comments, 0))),
+      views,
+      viewsSource,
       mediaType: toSafeString(item.mediaType || 'IMAGE', 32),
       caption: toSafeString(item.caption, 400),
       folder: toSafeString(item.folder || '', 100),
@@ -82,7 +138,7 @@ function sanitizeSnapshot(payload, existingData) {
   });
 
   const foldersIn = Array.isArray(payload.folderStats) ? payload.folderStats.slice(0, 40) : [];
-  const folderStats = foldersIn.map((f) => {
+  const rawFolderStats = foldersIn.map((f) => {
     const item = f && typeof f === 'object' ? f : {};
     return {
       folder: toSafeString(item.folder, 120),
@@ -92,9 +148,12 @@ function sanitizeSnapshot(payload, existingData) {
       remaining: Math.max(0, Math.round(toSafeNumber(item.remaining, 0))),
       avgLikes: Number(toSafeNumber(item.avgLikes, 0).toFixed(1)),
       avgComments: Number(toSafeNumber(item.avgComments, 0).toFixed(1)),
-      postsMeasured: Math.max(0, Math.round(toSafeNumber(item.postsMeasured, 0)))
+      avgViews: Number(toSafeNumber(item.avgViews, 0).toFixed(1)),
+      postsMeasured: Math.max(0, Math.round(toSafeNumber(item.postsMeasured, 0))),
+      viewsMeasured: Math.max(0, Math.round(toSafeNumber(item.viewsMeasured, 0)))
     };
   });
+  const folderStats = recomputeFolderViews(rawFolderStats, recentPosts);
 
   const autoIn = payload.automation && typeof payload.automation === 'object' ? payload.automation : {};
   const automation = {
@@ -309,5 +368,87 @@ export async function onRequestPost(context) {
     historyDays: merged.dailyHistory.length,
     followersCount: merged.profile.followersCount,
     recentPostsCount: merged.recentPosts.length
+  });
+}
+
+export async function onRequestPatch(context) {
+  const { request, env } = context;
+  if (!env.PRIVATE_GALLERIES_KV) {
+    return jsonResponse({ error: 'PRIVATE_GALLERIES_KV no está vinculado en el Worker.' }, 503);
+  }
+  if (!isSameOriginRequest(request)) {
+    return jsonResponse({ error: 'Origen no permitido.' }, 403);
+  }
+  const admin = await requireAdminSession(request, env);
+  if (!admin) {
+    return jsonResponse({ error: 'No autorizado.' }, 401);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse({ error: 'Cuerpo JSON inválido.' }, 400);
+  }
+
+  const updates = Array.isArray(body && body.updates)
+    ? body.updates
+    : body && body.postId
+      ? [{ postId: body.postId, views: body.views }]
+      : [];
+
+  if (!updates.length) {
+    return jsonResponse({ error: 'Debes indicar postId y views.' }, 400);
+  }
+
+  let existing = null;
+  try {
+    const raw = await env.PRIVATE_GALLERIES_KV.get(IG_DASHBOARD_KV_KEY);
+    if (raw) existing = JSON.parse(raw);
+  } catch (e) {}
+
+  if (!existing || !Array.isArray(existing.recentPosts)) {
+    return jsonResponse({ error: 'No hay snapshot de Instagram guardado todavía.' }, 404);
+  }
+
+  const updateMap = new Map();
+  for (const u of updates.slice(0, 30)) {
+    if (!u || !u.postId) continue;
+    updateMap.set(String(u.postId).trim(), toNullableNonNegInt(u.views));
+  }
+
+  let matchedCount = 0;
+  const recentPosts = existing.recentPosts.map((p) => {
+    const pid = String(p && p.id ? p.id : '');
+    if (!updateMap.has(pid)) return p;
+    matchedCount += 1;
+    const nextViews = updateMap.get(pid);
+    return {
+      ...p,
+      views: nextViews,
+      viewsSource: nextViews === null ? '' : 'manual'
+    };
+  });
+
+  if (!matchedCount) {
+    return jsonResponse({ error: 'Publicación no encontrada en el snapshot actual.' }, 404);
+  }
+
+  const baseFolders = Array.isArray(existing.folderStats) ? existing.folderStats : [];
+  const folderStats = recomputeFolderViews(baseFolders, recentPosts);
+
+  const updated = {
+    ...existing,
+    viewsUpdatedAt: new Date().toISOString(),
+    recentPosts,
+    folderStats
+  };
+
+  await env.PRIVATE_GALLERIES_KV.put(IG_DASHBOARD_KV_KEY, JSON.stringify(updated));
+
+  return jsonResponse({
+    ok: true,
+    updatedCount: matchedCount,
+    data: updated
   });
 }

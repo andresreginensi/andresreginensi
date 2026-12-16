@@ -19,7 +19,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="assets/css/variables.css?v=33">
-  <link rel="stylesheet" href="assets/css/admin.css?v=33">
+  <link rel="stylesheet" href="assets/css/admin.css?v=34">
 </head>
 <body>
 
@@ -947,13 +947,13 @@
           </div>
         </div>
 
-        <!-- 3. FILA 2: RENDIMIENTO POR CARPETA + PROGRESO DEL BANCO SSD -->
+        <!-- 3. FILA 2: RENDIMIENTO POR CARPETA (LIKES & VISUALIZACIONES) -->
         <div class="analytics-row-half">
           <div class="analytics-card">
             <div class="card-inner-header">
               <div>
                 <h3 class="analytics-card-title">Likes Medios por Carpeta / Temática</h3>
-                <p class="analytics-card-desc">Comparativa de interacción según la sesión fotográfica publicada.</p>
+                <p class="analytics-card-desc">Ordenadas de mayor a menor según la interacción media por sesión.</p>
               </div>
             </div>
             <div class="chart-wrapper" style="height: 240px;">
@@ -964,13 +964,27 @@
           <div class="analytics-card">
             <div class="card-inner-header">
               <div>
-                <h3 class="analytics-card-title">Progreso por Carpeta del SSD</h3>
-                <p class="analytics-card-desc">Fotos publicadas vs. disponibles en cada carpeta en rotación.</p>
+                <h3 class="analytics-card-title">Visualizaciones Medias por Carpeta / Temática</h3>
+                <p class="analytics-card-desc">Ordenadas de mayor a menor visualizaciones medias por sesión.</p>
               </div>
+              <span class="badge-tag" id="ig-views-source-badge">Sin datos</span>
             </div>
-            <div class="events-ranking-list" id="ig-folders-progress-list">
-              <div class="ig-empty-note">Sin datos de carpetas todavía.</div>
+            <div class="chart-wrapper" style="height: 240px;">
+              <canvas id="chart-ig-folder-views" height="240"></canvas>
             </div>
+          </div>
+        </div>
+
+        <!-- 3b. PROGRESO DEL BANCO SSD -->
+        <div class="analytics-card" style="margin-bottom: 1.5rem;">
+          <div class="card-inner-header">
+            <div>
+              <h3 class="analytics-card-title">Progreso por Carpeta del SSD</h3>
+              <p class="analytics-card-desc">Fotos publicadas vs. disponibles en cada carpeta en rotación.</p>
+            </div>
+          </div>
+          <div class="events-ranking-list ig-folders-progress-grid" id="ig-folders-progress-list">
+            <div class="ig-empty-note">Sin datos de carpetas todavía.</div>
           </div>
         </div>
 
@@ -1053,7 +1067,7 @@
           <div class="card-inner-header">
             <div>
               <h3 class="analytics-card-title">Últimas Publicaciones en @gagr80</h3>
-              <p class="analytics-card-desc">Rendimiento individual de tus posts más recientes en Instagram.</p>
+              <p class="analytics-card-desc">Rendimiento individual de tus posts más recientes. Puedes anotar visualizaciones en la columna Vis. (se guardan al pulsar Enter o salir) hasta conectar Meta Insights.</p>
             </div>
             <span class="badge-tag" id="ig-posts-count-badge">0 posts</span>
           </div>
@@ -1064,6 +1078,7 @@
                   <th>Fecha</th>
                   <th>Publicación</th>
                   <th>Origen</th>
+                  <th class="num">Vis.</th>
                   <th class="num">Likes</th>
                   <th class="num">Coment.</th>
                   <th class="num">Eng.</th>
@@ -1072,7 +1087,7 @@
               </thead>
               <tbody id="ig-posts-tbody">
                 <tr>
-                  <td colspan="7" class="ig-empty-cell">Aún no se han sincronizado publicaciones. Genera el token arriba y ejecuta la primera sincronización.</td>
+                  <td colspan="8" class="ig-empty-cell">Aún no se han sincronizado publicaciones. Genera el token arriba y ejecuta la primera sincronización.</td>
                 </tr>
               </tbody>
             </table>
@@ -1378,6 +1393,6 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js" crossorigin="anonymous" defer></script>
   <script src="assets/js/db.js?v=31" defer></script>
   <script src="assets/js/admin.js?v=31" defer></script>
-  <script src="assets/js/admin-instagram.js?v=34" defer></script>
+  <script src="assets/js/admin-instagram.js?v=35" defer></script>
 </body>
 </html>

@@ -10,6 +10,7 @@
 
   let followersChart = null;
   let foldersChart = null;
+  let folderViewsChart = null;
   let cachedPayload = null;
   let allRatedPhotos = [];
   let ratingsFilter = { star: 'all', folder: 'all', status: 'all', sort: 'stars_desc', search: '', page: 1 };
@@ -191,12 +192,13 @@
         folderList.innerHTML = folderStats
           .map((f) => {
             const pct = f.total > 0 ? Math.min(100, Math.round(((f.published + f.rejected) / f.total) * 100)) : 0;
-            const likesInfo = f.postsMeasured > 0 ? ` · ⭐ ${f.avgLikes} likes/post` : '';
+            const likesInfo = f.postsMeasured > 0 ? ` · ♥ ${f.avgLikes} likes/post` : '';
+            const viewsInfo = f.viewsMeasured > 0 ? ` · 👁 ${f.avgViews} vis/post` : '';
             return `
               <div class="event-ranking-item">
                 <div class="event-row-top">
                   <span class="event-name">📁 ${escapeHtml(f.folder)}</span>
-                  <span class="event-stats"><strong>${f.published}/${f.total}</strong> pub. · ${f.remaining} libres${likesInfo}</span>
+                  <span class="event-stats"><strong>${f.published}/${f.total}</strong> pub. · ${f.remaining} libres${likesInfo}${viewsInfo}</span>
                 </div>
                 <div class="event-bar-bg"><div class="event-bar-fill" style="width: ${pct}%;"></div></div>
               </div>
@@ -213,7 +215,7 @@
     if (tbody) {
       if (!recentPosts.length) {
         tbody.innerHTML =
-          '<tr><td colspan="7" class="ig-empty-cell">No hay publicaciones recientes registradas.</td></tr>';
+          '<tr><td colspan="8" class="ig-empty-cell">No hay publicaciones recientes registradas.</td></tr>';
       } else {
         tbody.innerHTML = recentPosts
           .map((p) => {
@@ -225,7 +227,15 @@
             const originBadge = p.isAutomated
               ? `<span class="ig-pill auto">Auto${p.folder ? ' · ' + escapeHtml(p.folder) : ''}</span>`
               : '<span class="ig-pill manual">Manual</span>';
+            const reelBadge = p.mediaType === 'VIDEO' ? '<span class="ig-pill reel">Reel</span>' : '';
             const storyBadge = p.storyPublished ? '<span class="ig-pill story">Story ✓</span>' : '';
+            const viewsVal = typeof p.views === 'number' && Number.isFinite(p.views) ? String(p.views) : '';
+            const viewsTitle =
+              p.viewsSource === 'api'
+                ? 'Dato automático de Meta Insights (puedes ajustarlo si lo necesitas)'
+                : p.viewsSource === 'manual'
+                  ? 'Visualizaciones anotadas manualmente'
+                  : 'Haz clic para anotar las visualizaciones de Instagram';
             const linkHtml = p.permalink
               ? `<a href="${escapeHtml(p.permalink)}" target="_blank" rel="noopener noreferrer" class="ig-link">Abrir ↗</a>`
               : '—';
@@ -233,7 +243,22 @@
               <tr>
                 <td style="white-space: nowrap; color: var(--text-muted);">${formatDateEs(p.timestamp)}</td>
                 <td class="ig-caption-cell" title="${escapeHtml(p.caption || '')}">${escapeHtml(firstLine)}</td>
-                <td>${originBadge}${storyBadge}</td>
+                <td>${originBadge}${reelBadge}${storyBadge}</td>
+                <td class="num">
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputmode="numeric"
+                    class="ig-views-input"
+                    data-post-id="${escapeHtml(p.id)}"
+                    data-initial="${escapeHtml(viewsVal)}"
+                    value="${escapeHtml(viewsVal)}"
+                    placeholder="—"
+                    title="${escapeHtml(viewsTitle)}"
+                    aria-label="Visualizaciones de ${escapeHtml(firstLine.slice(0, 40))}"
+                  >
+                </td>
                 <td class="num"><strong>${p.likes}</strong></td>
                 <td class="num">${p.comments}</td>
                 <td class="num">${eng}</td>
@@ -245,7 +270,7 @@
       }
     }
 
-    renderCharts(dailyHistory, folderStats);
+    renderCharts(dailyHistory, folderStats, recentPosts);
     renderRatingsSection(data.ratingsSummary || null, Array.isArray(data.ratedPhotos) ? data.ratedPhotos : []);
   }
 
@@ -403,7 +428,7 @@
     showAdminToast(`Exportadas ${rows.length} fotos en CSV.`);
   }
 
-  function renderCharts(dailyHistory, folderStats) {
+  function renderCharts(dailyHistory, folderStats, recentPosts = []) {
     if (typeof window.Chart === 'undefined') return;
 
     // 1. Followers chart
@@ -507,7 +532,16 @@
             tooltip: {
               backgroundColor: '#141418',
               borderColor: 'rgba(197,160,89,0.4)',
-              borderWidth: 1
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => {
+                  const f = sortedFolders[ctx.dataIndex];
+                  const n = f ? f.postsMeasured || 0 : 0;
+                  return n > 0
+                    ? ` ${ctx.parsed.x} likes medios (${n} ${n === 1 ? 'post' : 'posts'})`
+                    : ` ${ctx.parsed.x} likes medios`;
+                }
+              }
             }
           },
           scales: {
@@ -523,6 +557,127 @@
           }
         }
       });
+    }
+
+    // 3. Folder views bar chart (same descending criterion as likes)
+    const viewsBadge = document.getElementById('ig-views-source-badge');
+    if (viewsBadge) {
+      const hasApiViews = recentPosts.some((p) => p && p.viewsSource === 'api' && typeof p.views === 'number');
+      const hasAnyViews = recentPosts.some((p) => p && typeof p.views === 'number') || folderStats.some((f) => (f.viewsMeasured || 0) > 0);
+      viewsBadge.textContent = hasApiViews ? 'Meta Insights' : hasAnyViews ? 'Manual' : 'Sin datos aún';
+    }
+
+    const viewsCanvas = document.getElementById('chart-ig-folder-views');
+    if (viewsCanvas) {
+      if (folderViewsChart) {
+        folderViewsChart.destroy();
+        folderViewsChart = null;
+      }
+      const sortedByViews = [...folderStats].sort((a, b) => {
+        const diffViews = (b.avgViews || 0) - (a.avgViews || 0);
+        if (diffViews !== 0) return diffViews;
+        const diffMeasured = (b.viewsMeasured || 0) - (a.viewsMeasured || 0);
+        if (diffMeasured !== 0) return diffMeasured;
+        const diffLikes = (b.avgLikes || 0) - (a.avgLikes || 0);
+        if (diffLikes !== 0) return diffLikes;
+        return String(a.folder || '').localeCompare(String(b.folder || ''), 'es');
+      });
+      const vLabels = sortedByViews.map((f) => f.folder);
+      const vValues = sortedByViews.map((f) => f.avgViews || 0);
+
+      folderViewsChart = new window.Chart(viewsCanvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: vLabels.length ? vLabels : ['Sin datos'],
+          datasets: [
+            {
+              label: 'Visualizaciones medias',
+              data: vValues.length ? vValues : [0],
+              backgroundColor: 'rgba(56, 189, 248, 0.72)',
+              borderColor: '#38bdf8',
+              borderWidth: 1,
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#141418',
+              borderColor: 'rgba(56, 189, 248, 0.45)',
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => {
+                  const f = sortedByViews[ctx.dataIndex];
+                  const n = f ? f.viewsMeasured || 0 : 0;
+                  return n > 0
+                    ? ` ${ctx.parsed.x} vis. medias (${n} ${n === 1 ? 'post' : 'posts'})`
+                    : ' Sin visualizaciones registradas aún';
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              grid: { color: 'rgba(255,255,255,0.05)' },
+              ticks: { color: '#9ca3af', font: { size: 11 } }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: '#e5e7eb', font: { size: 11 } }
+            }
+          }
+        }
+      });
+    }
+  }
+
+  async function savePostViews(inputEl) {
+    if (!inputEl) return;
+    const postId = inputEl.dataset.postId || '';
+    if (!postId) return;
+    const raw = inputEl.value.trim();
+    const initial = inputEl.dataset.initial || '';
+    if (raw === initial) return;
+
+    let views = null;
+    if (raw !== '') {
+      const parsed = Number(raw);
+      if (!Number.isFinite(parsed) || parsed < 0) {
+        inputEl.value = initial;
+        showAdminToast('Introduce un número válido de visualizaciones.');
+        return;
+      }
+      views = Math.round(parsed);
+      inputEl.value = String(views);
+    }
+
+    inputEl.classList.add('is-saving');
+    inputEl.disabled = true;
+    try {
+      const res = await fetch('/api/instagram/stats', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ postId, views })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || `HTTP ${res.status}`);
+      }
+      renderDashboard({ ok: true, data: json.data });
+      showAdminToast(views === null ? 'Visualizaciones borradas.' : `Visualizaciones guardadas (${views.toLocaleString('es-ES')}).`);
+    } catch (err) {
+      inputEl.value = initial;
+      showAdminToast('Error guardando visualizaciones: ' + err.message);
+    } finally {
+      inputEl.classList.remove('is-saving');
+      inputEl.disabled = false;
     }
   }
 
@@ -693,6 +848,24 @@
     const btnExport = document.getElementById('btn-ig-export-ratings');
     if (btnExport) {
       btnExport.addEventListener('click', exportRatingsCsv);
+    }
+
+    // Inline views editing in Recent Posts table
+    const postsTbody = document.getElementById('ig-posts-tbody');
+    if (postsTbody) {
+      postsTbody.addEventListener('change', (ev) => {
+        const input = ev.target && ev.target.closest ? ev.target.closest('.ig-views-input') : null;
+        if (input) savePostViews(input);
+      });
+      postsTbody.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          const input = ev.target && ev.target.closest ? ev.target.closest('.ig-views-input') : null;
+          if (input) {
+            ev.preventDefault();
+            input.blur();
+          }
+        }
+      });
     }
   }
 
